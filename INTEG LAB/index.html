@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Employee System</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .alert { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .success { background-color: #dff0d8; color: #3c763d; }
+        .error { background-color: #f2dede; color: #a94442; }
+        .warning { background-color: #fcf8e3; color: #8a6d3b; }
+        form { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 4px; }
+        input, select { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+        button { padding: 8px 15px; background-color: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+    <h1>Employee Data System</h1>
+    
+    <div id="alertBox"></div>
+    
+    <h2>Add New Employee</h2>
+    <form id="employeeForm">
+        <label for="name">Name:</label>
+        <input type="text" id="name" required>
+        
+        <label for="department">Department:</label>
+        <select id="department" required>
+            <option value="">Select Department</option>
+            <option value="HR">HR</option>
+            <option value="IT">IT</option>
+            <option value="Finance">Finance</option>
+        </select>
+        
+        <label for="position">Position:</label>
+        <input type="text" id="position" required>
+        
+        <label for="salary">Salary:</label>
+        <input type="number" id="salary" min="0" required>
+        
+        <label for="hireDate">Hire Date:</label>
+        <input type="date" id="hireDate" required>
+        
+        <button type="button" onclick="addEmployee()">Add Employee</button>
+    </form>
+    
+    <h2>Employee List</h2>
+    <table id="employeeTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Position</th>
+                <th>Salary</th>
+                <th>Hire Date</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="employeeTableBody">
+            <!-- Employees will be loaded here -->
+        </tbody>
+    </table>
+    
+    <h2>Check Alerts</h2>
+    <button onclick="checkAlerts()">Check for Probation Alerts</button>
+    <div id="alertResults"></div>
+
+    <script>
+        function showAlert(message, type) {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.innerHTML = `<div class="alert ${type}">${message}</div>`;
+            setTimeout(() => alertBox.innerHTML = '', 5000);
+        }
+
+        function loadEmployees() {
+            fetch('EmployeeServlet?action=list')
+                .then(response => response.json())
+                .then(data => displayEmployees(data))
+                .catch(error => showAlert('Error loading employees', 'error'));
+        }
+
+        function displayEmployees(employees) {
+            const tableBody = document.getElementById('employeeTableBody');
+            tableBody.innerHTML = '';
+            
+            employees.forEach(emp => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${emp.id}</td>
+                    <td>${emp.name}</td>
+                    <td>${emp.department}</td>
+                    <td>${emp.position}</td>
+                    <td>${emp.salary}</td>
+                    <td>${emp.hireDate}</td>
+                    <td>
+                        <button onclick="deleteEmployee(${emp.id})">Delete</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function addEmployee() {
+            const employee = {
+                name: document.getElementById('name').value,
+                department: document.getElementById('department').value,
+                position: document.getElementById('position').value,
+                salary: document.getElementById('salary').value,
+                hireDate: document.getElementById('hireDate').value
+            };
+
+            fetch('EmployeeServlet?action=add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(employee)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('Employee added successfully', 'success');
+                    document.getElementById('employeeForm').reset();
+                    loadEmployees();
+                } else {
+                    showAlert('Error adding employee', 'error');
+                }
+            })
+            .catch(error => showAlert('Error adding employee', 'error'));
+        }
+
+        function deleteEmployee(id) {
+            if (confirm('Are you sure you want to delete this employee?')) {
+                fetch(`EmployeeServlet?action=delete&id=${id}`, { method: 'DELETE' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showAlert('Employee deleted', 'success');
+                            loadEmployees();
+                        } else {
+                            showAlert('Error deleting employee', 'error');
+                        }
+                    })
+                    .catch(error => showAlert('Error deleting employee', 'error'));
+            }
+        }
+
+        function checkAlerts() {
+            fetch('EmployeeServlet?action=alerts')
+                .then(response => response.json())
+                .then(alerts => {
+                    const resultsDiv = document.getElementById('alertResults');
+                    if (alerts.length === 0) {
+                        resultsDiv.innerHTML = '<p>No probation alerts found</p>';
+                        return;
+                    }
+                    
+                    let html = '<h3>Probation Alerts:</h3><ul>';
+                    alerts.forEach(alert => {
+                        html += `<li>${alert.message}</li>`;
+                    });
+                    html += '</ul>';
+                    resultsDiv.innerHTML = html;
+                })
+                .catch(error => showAlert('Error checking alerts', 'error'));
+        }
+
+        // Load employees when page loads
+        window.onload = loadEmployees;
+    </script>
+</body>
+</html>
